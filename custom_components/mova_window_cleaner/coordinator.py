@@ -92,6 +92,24 @@ class MovaWindowCleanerCoordinator(DataUpdateCoordinator[WindowCleanerState]):
             except Exception:
                 pass
 
+    def async_set_initial_offline_state(self) -> None:
+        """Populate an immediate offline state so HA startup never blocks on BLE."""
+        if self.data is None:
+            self.async_set_updated_data(
+                WindowCleanerState(
+                    online=False,
+                    model=self.model,
+                    status="offline",
+                )
+            )
+
+    async def async_refresh_if_present(self) -> None:
+        """Run initial BLE poll in the background only if the device is advertising."""
+        if bluetooth.async_ble_device_from_address(
+            self.hass, self.address, connectable=True
+        ) is not None:
+            await self.async_request_refresh()
+
     def async_start_bluetooth_tracking(self) -> None:
         """Track passive BLE advertisements and unavailability without polling."""
         if self._unsub_unavailable is None:
