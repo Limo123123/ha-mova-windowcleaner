@@ -52,7 +52,8 @@ def test_parse_state_with_real_t1_station_dump() -> None:
     assert state.warm_water is True
     assert state.spray_mode == "multi_spray"
     assert state.volume == 48
-    assert MOVA_T1_STATION_PROFILE.reverse_cleaning_mode("edge") == 2
+    assert MOVA_T1_STATION_PROFILE.reverse_cleaning_mode("edge") == 3
+    assert MOVA_T1_STATION_PROFILE.reverse_cleaning_mode("zone") == 2
     assert MOVA_T1_STATION_PROFILE.reverse_cleaning_intensity("quick") == 2
     assert MOVA_T1_STATION_PROFILE.reverse_spray_mode("multi_spray") == 1
 

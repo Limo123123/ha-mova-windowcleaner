@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
 from datetime import timedelta
 import logging
 from typing import Any
@@ -11,7 +12,7 @@ from homeassistant.components import bluetooth
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from .ble import MovaBleClient, MovaBleError
 from .const import (
@@ -125,16 +126,20 @@ class MovaWindowCleanerCoordinator(DataUpdateCoordinator[WindowCleanerState]):
         async with self._ble_lock:
             try:
                 return await self._async_read_state_locked()
-            except (MovaBleError, TimeoutError, OSError) as err:
-                await self._async_drop_client_locked()
-                raise UpdateFailed(
-                    f"BLE-Abfrage für {self.address} fehlgeschlagen: {err}"
-                ) from err
             except Exception as err:
                 await self._async_drop_client_locked()
-                raise UpdateFailed(
-                    f"BLE-Verbindungsfehler für {self.address}: {err}"
-                ) from err
+                _LOGGER.debug(
+                    "MOVA T1 Station (%s) aktuell nicht erreichbar: %s",
+                    self.address,
+                    err,
+                )
+                if self.data is not None:
+                    return replace(self.data, online=False, status="offline")
+                return WindowCleanerState(
+                    online=False,
+                    model=self.model,
+                    status="offline",
+                )
 
     async def _async_set_mapped_property(
         self, prop: PropertyRef | None, value: Any, label: str
