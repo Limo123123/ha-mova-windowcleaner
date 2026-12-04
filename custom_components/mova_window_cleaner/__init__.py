@@ -21,6 +21,7 @@ async def async_setup_entry(
     """Set up MOVA Window Cleaner from a config entry."""
     coordinator = MovaWindowCleanerCoordinator(hass, entry)
     await coordinator.async_config_entry_first_refresh()
+    coordinator.async_start_bluetooth_tracking()
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True

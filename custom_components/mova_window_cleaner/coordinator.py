@@ -3,12 +3,19 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import timedelta
 import logging
 from typing import Any
 
 from homeassistant.components import bluetooth
+from homeassistant.components.bluetooth import (
+    BluetoothCallbackMatcher,
+    BluetoothChange,
+    BluetoothScanningMode,
+    BluetoothServiceInfoBleak,
+)
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
@@ -48,6 +55,8 @@ class MovaWindowCleanerCoordinator(DataUpdateCoordinator[WindowCleanerState]):
         self._ble_lock = asyncio.Lock()
         self._client: MovaBleClient | None = None
         self._disconnect_handle: asyncio.TimerHandle | None = None
+        self._unsub_unavailable: Callable[[], None] | None = None
+        self._unsub_adv: Callable[[], None] | None = None
 
         super().__init__(
             hass,
@@ -83,8 +92,53 @@ class MovaWindowCleanerCoordinator(DataUpdateCoordinator[WindowCleanerState]):
             except Exception:
                 pass
 
+    def async_start_bluetooth_tracking(self) -> None:
+        """Track passive BLE advertisements and unavailability without polling."""
+        if self._unsub_unavailable is None:
+            self._unsub_unavailable = bluetooth.async_track_unavailable(
+                self.hass,
+                self._handle_unavailable,
+                self.address,
+                connectable=True,
+            )
+        if self._unsub_adv is None:
+            self._unsub_adv = bluetooth.async_register_callback(
+                self.hass,
+                self._handle_advertisement,
+                BluetoothCallbackMatcher(address=self.address),
+                BluetoothScanningMode.PASSIVE,
+            )
+
+    def _handle_unavailable(self, _service_info: BluetoothServiceInfoBleak) -> None:
+        """Mark device offline as soon as HA Bluetooth stops seeing advertisements."""
+        if self._client is not None and self._client.is_connected:
+            return
+        if self.data is not None and self.data.online:
+            self.async_set_updated_data(
+                replace(self.data, online=False, status="offline")
+            )
+
+    def _handle_advertisement(
+        self,
+        _service_info: BluetoothServiceInfoBleak,
+        _change: BluetoothChange,
+    ) -> None:
+        """Refresh once when the robot wakes up and starts advertising again."""
+        if (
+            self.data is not None
+            and not self.data.online
+            and not self._ble_lock.locked()
+        ):
+            self.hass.async_create_task(self.async_request_refresh())
+
     async def async_shutdown(self) -> None:
-        """Cancel timers and disconnect active BLE session on unload."""
+        """Cancel timers, unsubscribe BLE callbacks, and disconnect on unload."""
+        if self._unsub_unavailable is not None:
+            self._unsub_unavailable()
+            self._unsub_unavailable = None
+        if self._unsub_adv is not None:
+            self._unsub_adv()
+            self._unsub_adv = None
         self._cancel_idle_disconnect()
         async with self._ble_lock:
             await self._async_drop_client_locked()
