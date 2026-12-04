@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+.pytest_cache/
+.env
+discovery_dump*.json
+ble_dump*.json
+ble_probe*.json
+btsnoop*
+.DS_Store

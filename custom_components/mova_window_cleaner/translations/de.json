@@ -1,0 +1,106 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "MOVA Fensterputzroboter hinzufügen (BLE)",
+        "description": "Wähle eine erkannte MOVA T1 Station aus oder gib ihre Bluetooth-MAC-Adresse ein.",
+        "data": {
+          "address": "Bluetooth-MAC-Adresse",
+          "name": "Gerätename"
+        }
+      },
+      "bluetooth_confirm": {
+        "title": "MOVA Fensterputzroboter bestätigen",
+        "description": "Möchtest du {name} über Bluetooth einrichten?"
+      }
+    },
+    "abort": {
+      "already_configured": "Dieses Gerät ist bereits eingerichtet."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "battery": {
+        "name": "Akku"
+      },
+      "status": {
+        "name": "Status"
+      },
+      "cleaning_mode": {
+        "name": "Reinigungsmodus"
+      },
+      "spray_mode": {
+        "name": "Sprühmodus"
+      },
+      "error": {
+        "name": "Fehler"
+      }
+    },
+    "binary_sensor": {
+      "online": {
+        "name": "Online"
+      },
+      "charging": {
+        "name": "Lädt"
+      },
+      "problem": {
+        "name": "Problem"
+      }
+    },
+    "button": {
+      "start": {
+        "name": "Reinigung starten"
+      },
+      "pause": {
+        "name": "Pause"
+      },
+      "stop": {
+        "name": "Stopp"
+      },
+      "return_to_base": {
+        "name": "Zur Station"
+      }
+    },
+    "switch": {
+      "warm_water": {
+        "name": "Warmwasser (40 °C)"
+      },
+      "auto_spray": {
+        "name": "Auto-Sprühen"
+      }
+    },
+    "select": {
+      "cleaning_mode": {
+        "name": "Reinigungsmodus",
+        "state": {
+          "full": "Komplettreinigung",
+          "edge": "Kantenreinigung",
+          "zone": "Zonenreinigung"
+        }
+      },
+      "cleaning_intensity": {
+        "name": "Reinigungsintensität",
+        "state": {
+          "deep": "Tiefenreinigung",
+          "quick": "Schnellreinigung"
+        }
+      },
+      "spray_mode": {
+        "name": "Sprühmodus",
+        "state": {
+          "off": "Aus",
+          "standard": "Standard",
+          "multi_spray": "Multi-Spray"
+        }
+      }
+    },
+    "number": {
+      "cleaning_passes": {
+        "name": "Reinigungsdurchgänge"
+      },
+      "volume": {
+        "name": "Lautstärke"
+      }
+    }
+  }
+}

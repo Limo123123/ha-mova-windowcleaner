@@ -1,0 +1,106 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add MOVA Window Cleaner (BLE)",
+        "description": "Select a discovered MOVA T1 Station or enter its Bluetooth MAC address.",
+        "data": {
+          "address": "Bluetooth MAC address",
+          "name": "Device name"
+        }
+      },
+      "bluetooth_confirm": {
+        "title": "Confirm MOVA Window Cleaner",
+        "description": "Do you want to set up {name} via Bluetooth?"
+      }
+    },
+    "abort": {
+      "already_configured": "This device is already configured."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "battery": {
+        "name": "Battery"
+      },
+      "status": {
+        "name": "Status"
+      },
+      "cleaning_mode": {
+        "name": "Cleaning mode"
+      },
+      "spray_mode": {
+        "name": "Spray mode"
+      },
+      "error": {
+        "name": "Error"
+      }
+    },
+    "binary_sensor": {
+      "online": {
+        "name": "Online"
+      },
+      "charging": {
+        "name": "Charging"
+      },
+      "problem": {
+        "name": "Problem"
+      }
+    },
+    "button": {
+      "start": {
+        "name": "Start cleaning"
+      },
+      "pause": {
+        "name": "Pause"
+      },
+      "stop": {
+        "name": "Stop"
+      },
+      "return_to_base": {
+        "name": "Return to base"
+      }
+    },
+    "switch": {
+      "warm_water": {
+        "name": "Warm water (40 °C)"
+      },
+      "auto_spray": {
+        "name": "Auto spray"
+      }
+    },
+    "select": {
+      "cleaning_mode": {
+        "name": "Cleaning mode",
+        "state": {
+          "full": "Full clean",
+          "edge": "Edge clean",
+          "zone": "Zone clean"
+        }
+      },
+      "cleaning_intensity": {
+        "name": "Cleaning intensity",
+        "state": {
+          "deep": "Deep",
+          "quick": "Quick"
+        }
+      },
+      "spray_mode": {
+        "name": "Spray mode",
+        "state": {
+          "off": "Off",
+          "standard": "Standard",
+          "multi_spray": "Multi-spray"
+        }
+      }
+    },
+    "number": {
+      "cleaning_passes": {
+        "name": "Cleaning passes"
+      },
+      "volume": {
+        "name": "Volume"
+      }
+    }
+  }
+}
