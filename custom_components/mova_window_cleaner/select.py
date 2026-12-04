@@ -22,6 +22,7 @@ class MovaSelectDescription(SelectEntityDescription):
     options_fn: Callable[[WindowCleanerProfile], list[str]]
     value_fn: Callable[[WindowCleanerState], str | None]
     select_fn: Callable[[MovaWindowCleanerCoordinator, str], Awaitable[None]]
+    required_prop: str
 
 
 SELECT_DESCRIPTIONS: tuple[MovaSelectDescription, ...] = (
@@ -32,6 +33,7 @@ SELECT_DESCRIPTIONS: tuple[MovaSelectDescription, ...] = (
         options_fn=lambda profile: list(profile.cleaning_modes),
         value_fn=lambda state: state.cleaning_mode,
         select_fn=lambda coord, option: coord.async_set_cleaning_mode(option),
+        required_prop="cleaning_mode",
     ),
     MovaSelectDescription(
         key="cleaning_intensity",
@@ -40,6 +42,7 @@ SELECT_DESCRIPTIONS: tuple[MovaSelectDescription, ...] = (
         options_fn=lambda profile: list(profile.cleaning_intensities),
         value_fn=lambda state: state.cleaning_intensity,
         select_fn=lambda coord, option: coord.async_set_cleaning_intensity(option),
+        required_prop="cleaning_intensity",
     ),
     MovaSelectDescription(
         key="spray_mode",
@@ -48,6 +51,7 @@ SELECT_DESCRIPTIONS: tuple[MovaSelectDescription, ...] = (
         options_fn=lambda profile: list(profile.spray_modes),
         value_fn=lambda state: state.spray_mode,
         select_fn=lambda coord, option: coord.async_set_spray_mode(option),
+        required_prop="spray_mode",
     ),
 )
 
@@ -62,6 +66,7 @@ async def async_setup_entry(
     async_add_entities(
         MovaWindowCleanerSelect(coordinator, description)
         for description in SELECT_DESCRIPTIONS
+        if getattr(coordinator.profile, description.required_prop) is not None
     )
 
 

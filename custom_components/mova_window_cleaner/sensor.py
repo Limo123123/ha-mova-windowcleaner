@@ -27,6 +27,7 @@ class MovaSensorDescription(SensorEntityDescription):
     """Describe a MOVA window cleaner sensor."""
 
     value_fn: Callable[[WindowCleanerState], Any]
+    required_prop: str | None = None
 
 
 SENSOR_DESCRIPTIONS: tuple[MovaSensorDescription, ...] = (
@@ -37,30 +38,35 @@ SENSOR_DESCRIPTIONS: tuple[MovaSensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=PERCENTAGE,
         value_fn=lambda state: state.battery,
+        required_prop="battery",
     ),
     MovaSensorDescription(
         key="status",
         translation_key="status",
         icon="mdi:robot",
         value_fn=lambda state: state.status,
+        required_prop="status",
     ),
     MovaSensorDescription(
         key="cleaning_mode",
         translation_key="cleaning_mode",
         icon="mdi:window-closed-variant",
         value_fn=lambda state: state.cleaning_mode,
+        required_prop="cleaning_mode",
     ),
     MovaSensorDescription(
         key="spray_mode",
         translation_key="spray_mode",
         icon="mdi:spray",
         value_fn=lambda state: state.spray_mode,
+        required_prop="spray_mode",
     ),
     MovaSensorDescription(
         key="error",
         translation_key="error",
         icon="mdi:alert-circle-outline",
         value_fn=lambda state: state.error_text,
+        required_prop="error_code",
     ),
 )
 
@@ -75,6 +81,8 @@ async def async_setup_entry(
     async_add_entities(
         MovaWindowCleanerSensor(coordinator, description)
         for description in SENSOR_DESCRIPTIONS
+        if description.required_prop is None
+        or getattr(coordinator.profile, description.required_prop) is not None
     )
 
 

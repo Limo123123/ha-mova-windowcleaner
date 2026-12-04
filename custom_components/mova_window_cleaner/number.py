@@ -26,6 +26,7 @@ class MovaNumberDescription(NumberEntityDescription):
 
     value_fn: Callable[[WindowCleanerState], int | None]
     set_fn: Callable[[MovaWindowCleanerCoordinator, int], Awaitable[None]]
+    required_prop: str
 
 
 NUMBER_DESCRIPTIONS: tuple[MovaNumberDescription, ...] = (
@@ -39,6 +40,7 @@ NUMBER_DESCRIPTIONS: tuple[MovaNumberDescription, ...] = (
         mode=NumberMode.BOX,
         value_fn=lambda state: state.cleaning_passes,
         set_fn=lambda coord, val: coord.async_set_cleaning_passes(val),
+        required_prop="cleaning_passes",
     ),
     MovaNumberDescription(
         key="volume",
@@ -51,6 +53,7 @@ NUMBER_DESCRIPTIONS: tuple[MovaNumberDescription, ...] = (
         mode=NumberMode.SLIDER,
         value_fn=lambda state: state.volume,
         set_fn=lambda coord, val: coord.async_set_volume(val),
+        required_prop="volume",
     ),
 )
 
@@ -65,6 +68,7 @@ async def async_setup_entry(
     async_add_entities(
         MovaWindowCleanerNumber(coordinator, description)
         for description in NUMBER_DESCRIPTIONS
+        if getattr(coordinator.profile, description.required_prop) is not None
     )
 
 

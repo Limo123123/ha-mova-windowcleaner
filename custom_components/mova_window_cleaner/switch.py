@@ -22,6 +22,7 @@ class MovaSwitchDescription(SwitchEntityDescription):
 
     value_fn: Callable[[WindowCleanerState], bool | None]
     set_fn: Callable[[MovaWindowCleanerCoordinator, bool], Awaitable[None]]
+    required_prop: str
 
 
 SWITCH_DESCRIPTIONS: tuple[MovaSwitchDescription, ...] = (
@@ -31,6 +32,7 @@ SWITCH_DESCRIPTIONS: tuple[MovaSwitchDescription, ...] = (
         icon="mdi:water-thermometer",
         value_fn=lambda state: state.warm_water,
         set_fn=lambda coord, val: coord.async_set_warm_water(val),
+        required_prop="warm_water",
     ),
     MovaSwitchDescription(
         key="auto_spray",
@@ -38,6 +40,7 @@ SWITCH_DESCRIPTIONS: tuple[MovaSwitchDescription, ...] = (
         icon="mdi:spray-bottle",
         value_fn=lambda state: state.auto_spray,
         set_fn=lambda coord, val: coord.async_set_auto_spray(val),
+        required_prop="auto_spray",
     ),
 )
 
@@ -52,6 +55,7 @@ async def async_setup_entry(
     async_add_entities(
         MovaWindowCleanerSwitch(coordinator, description)
         for description in SWITCH_DESCRIPTIONS
+        if getattr(coordinator.profile, description.required_prop) is not None
     )
 
 

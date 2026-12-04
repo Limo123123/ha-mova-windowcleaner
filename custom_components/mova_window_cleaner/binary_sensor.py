@@ -24,6 +24,7 @@ class MovaBinarySensorDescription(BinarySensorEntityDescription):
     """Describe a MOVA window cleaner binary sensor."""
 
     value_fn: Callable[[WindowCleanerState], bool | None]
+    required_prop: str | None = None
 
 
 BINARY_SENSOR_DESCRIPTIONS: tuple[MovaBinarySensorDescription, ...] = (
@@ -38,6 +39,7 @@ BINARY_SENSOR_DESCRIPTIONS: tuple[MovaBinarySensorDescription, ...] = (
         translation_key="charging",
         device_class=BinarySensorDeviceClass.BATTERY_CHARGING,
         value_fn=lambda state: state.charging,
+        required_prop="charging",
     ),
     MovaBinarySensorDescription(
         key="problem",
@@ -46,6 +48,7 @@ BINARY_SENSOR_DESCRIPTIONS: tuple[MovaBinarySensorDescription, ...] = (
         value_fn=lambda state: (
             None if state.error_code is None else state.error_code != 0
         ),
+        required_prop="error_code",
     ),
 )
 
@@ -60,6 +63,8 @@ async def async_setup_entry(
     async_add_entities(
         MovaWindowCleanerBinarySensor(coordinator, description)
         for description in BINARY_SENSOR_DESCRIPTIONS
+        if description.required_prop is None
+        or getattr(coordinator.profile, description.required_prop) is not None
     )
 
 

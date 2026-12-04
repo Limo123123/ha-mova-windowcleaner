@@ -15,6 +15,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 
 from .ble import MovaBleClient, MovaBleError
 from .const import (
+    BLE_IDLE_DISCONNECT_SECONDS,
     CONF_ADDRESS,
     CONF_MODEL,
     CONF_NAME,
@@ -44,6 +45,8 @@ class MovaWindowCleanerCoordinator(DataUpdateCoordinator[WindowCleanerState]):
         self.device_name: str = entry.data.get(CONF_NAME, "MOVA T1 Station")
         self.profile: WindowCleanerProfile = get_profile_for_model(self.model)
         self._ble_lock = asyncio.Lock()
+        self._client: MovaBleClient | None = None
+        self._disconnect_handle: asyncio.TimerHandle | None = None
 
         super().__init__(
             hass,
@@ -53,41 +56,85 @@ class MovaWindowCleanerCoordinator(DataUpdateCoordinator[WindowCleanerState]):
             update_interval=timedelta(seconds=DEFAULT_SCAN_INTERVAL),
         )
 
-    def _get_ble_device(self) -> Any:
+    def _cancel_idle_disconnect(self) -> None:
+        if self._disconnect_handle is not None:
+            self._disconnect_handle.cancel()
+            self._disconnect_handle = None
+
+    def _schedule_idle_disconnect(self) -> None:
+        self._cancel_idle_disconnect()
+        self._disconnect_handle = self.hass.loop.call_later(
+            BLE_IDLE_DISCONNECT_SECONDS,
+            lambda: self.hass.async_create_task(self._async_idle_disconnect()),
+        )
+
+    async def _async_idle_disconnect(self) -> None:
+        async with self._ble_lock:
+            self._disconnect_handle = None
+            await self._async_drop_client_locked()
+
+    async def _async_drop_client_locked(self) -> None:
+        client = self._client
+        self._client = None
+        if client is not None:
+            try:
+                await client.async_disconnect()
+            except Exception:
+                pass
+
+    async def async_shutdown(self) -> None:
+        """Cancel timers and disconnect active BLE session on unload."""
+        self._cancel_idle_disconnect()
+        async with self._ble_lock:
+            await self._async_drop_client_locked()
+
+    async def _async_ensure_connected_locked(self) -> MovaBleClient:
+        self._cancel_idle_disconnect()
+        if self._client is not None and self._client.is_connected:
+            return self._client
+
+        await self._async_drop_client_locked()
         ble_device = bluetooth.async_ble_device_from_address(
             self.hass, self.address, connectable=True
         )
         if ble_device is None:
-            raise UpdateFailed(
+            raise MovaBleError(
                 f"MOVA T1 Station ({self.address}) nicht über Bluetooth erreichbar"
             )
-        return ble_device
+        client = MovaBleClient(ble_device)
+        await client.async_connect(subscribe_telemetry=False)
+        self._client = client
+        return client
+
+    async def _async_read_state_locked(self) -> WindowCleanerState:
+        client = await self._async_ensure_connected_locked()
+        mapped = self.profile.mapped_properties()
+        pairs = [(prop.siid, prop.piid) for prop in mapped]
+        prop_results = (
+            await client.async_get_properties(pairs) if pairs else []
+        )
+        self._schedule_idle_disconnect()
+        return parse_window_cleaner_state(
+            {"model": self.model, "online": True},
+            prop_results,
+            self.profile,
+        )
 
     async def _async_update_data(self) -> WindowCleanerState:
-        """Connect over BLE (or ESPHome proxy), read mapped properties, and disconnect."""
+        """Read mapped properties over BLE, reusing/keeping the link briefly."""
         async with self._ble_lock:
-            ble_device = self._get_ble_device()
-            mapped = self.profile.mapped_properties()
-            pairs = [(prop.siid, prop.piid) for prop in mapped]
             try:
-                async with MovaBleClient(ble_device) as client:
-                    prop_results = (
-                        await client.async_get_properties(pairs) if pairs else []
-                    )
+                return await self._async_read_state_locked()
             except (MovaBleError, TimeoutError, OSError) as err:
+                await self._async_drop_client_locked()
                 raise UpdateFailed(
                     f"BLE-Abfrage für {self.address} fehlgeschlagen: {err}"
                 ) from err
             except Exception as err:
+                await self._async_drop_client_locked()
                 raise UpdateFailed(
                     f"BLE-Verbindungsfehler für {self.address}: {err}"
                 ) from err
-
-            return parse_window_cleaner_state(
-                {"model": self.model, "online": True},
-                prop_results,
-                self.profile,
-            )
 
     async def _async_set_mapped_property(
         self, prop: PropertyRef | None, value: Any, label: str
@@ -97,29 +144,30 @@ class MovaWindowCleanerCoordinator(DataUpdateCoordinator[WindowCleanerState]):
                 f"{label} ist im Profil '{self.profile.name}' noch nicht gemappt."
             )
         async with self._ble_lock:
-            ble_device = bluetooth.async_ble_device_from_address(
-                self.hass, self.address, connectable=True
-            )
-            if ble_device is None:
-                raise HomeAssistantError(
-                    f"MOVA T1 Station ({self.address}) nicht über Bluetooth erreichbar."
-                )
             try:
-                async with MovaBleClient(ble_device) as client:
-                    res = await client.async_set_property(
-                        prop.siid, prop.piid, value
-                    )
+                client = await self._async_ensure_connected_locked()
+                res = await client.async_set_property(
+                    prop.siid, prop.piid, value
+                )
             except Exception as err:
+                await self._async_drop_client_locked()
                 raise HomeAssistantError(
                     f"BLE-Befehl '{label}' fehlgeschlagen: {err}"
                 ) from err
 
             code = res.get("code")
             if isinstance(code, int) and code != 0:
+                self._schedule_idle_disconnect()
                 raise HomeAssistantError(
                     f"Gerät lehnte '{label}' ab (Code {code})."
                 )
-        await self.async_request_refresh()
+
+            try:
+                state = await self._async_read_state_locked()
+            except Exception:
+                self._schedule_idle_disconnect()
+            else:
+                self.async_set_updated_data(state)
 
     async def _async_call_mapped_action(
         self, action: ActionRef | None, label: str
@@ -130,27 +178,28 @@ class MovaWindowCleanerCoordinator(DataUpdateCoordinator[WindowCleanerState]):
                 "Dafür muss einmalig ein Start/Pause/Stopp-Befehl mitgeschnitten werden."
             )
         async with self._ble_lock:
-            ble_device = bluetooth.async_ble_device_from_address(
-                self.hass, self.address, connectable=True
-            )
-            if ble_device is None:
-                raise HomeAssistantError(
-                    f"MOVA T1 Station ({self.address}) nicht über Bluetooth erreichbar."
-                )
             try:
-                async with MovaBleClient(ble_device) as client:
-                    res = await client.async_call_action(action.siid, action.aiid)
+                client = await self._async_ensure_connected_locked()
+                res = await client.async_call_action(action.siid, action.aiid)
             except Exception as err:
+                await self._async_drop_client_locked()
                 raise HomeAssistantError(
                     f"BLE-Aktion '{label}' fehlgeschlagen: {err}"
                 ) from err
 
             code = res.get("code")
             if isinstance(code, int) and code != 0:
+                self._schedule_idle_disconnect()
                 raise HomeAssistantError(
                     f"Gerät lehnte '{label}' ab (Code {code})."
                 )
-        await self.async_request_refresh()
+
+            try:
+                state = await self._async_read_state_locked()
+            except Exception:
+                self._schedule_idle_disconnect()
+            else:
+                self.async_set_updated_data(state)
 
     async def async_start(self) -> None:
         """Start window cleaning."""

@@ -19,6 +19,7 @@ class MovaButtonDescription(ButtonEntityDescription):
     """Describe a MOVA window cleaner action button."""
 
     press_fn: Callable[[MovaWindowCleanerCoordinator], Awaitable[None]]
+    required_action: str
 
 
 BUTTON_DESCRIPTIONS: tuple[MovaButtonDescription, ...] = (
@@ -27,24 +28,28 @@ BUTTON_DESCRIPTIONS: tuple[MovaButtonDescription, ...] = (
         translation_key="start",
         icon="mdi:play",
         press_fn=lambda coord: coord.async_start(),
+        required_action="start",
     ),
     MovaButtonDescription(
         key="pause",
         translation_key="pause",
         icon="mdi:pause",
         press_fn=lambda coord: coord.async_pause(),
+        required_action="pause",
     ),
     MovaButtonDescription(
         key="stop",
         translation_key="stop",
         icon="mdi:stop",
         press_fn=lambda coord: coord.async_stop(),
+        required_action="stop",
     ),
     MovaButtonDescription(
         key="return_to_base",
         translation_key="return_to_base",
         icon="mdi:home-import-outline",
         press_fn=lambda coord: coord.async_return_to_base(),
+        required_action="return_to_base",
     ),
 )
 
@@ -59,6 +64,7 @@ async def async_setup_entry(
     async_add_entities(
         MovaWindowCleanerButton(coordinator, description)
         for description in BUTTON_DESCRIPTIONS
+        if getattr(coordinator.profile, description.required_action) is not None
     )
 
 
