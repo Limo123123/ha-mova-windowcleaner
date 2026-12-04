@@ -275,3 +275,43 @@ class MovaWindowCleanerCoordinator(DataUpdateCoordinator[WindowCleanerState]):
         await self._async_set_mapped_property(
             self.profile.volume, int(volume), "Lautstärke"
         )
+
+    async def async_manual_spray(
+        self, nozzle: int, *, duration: float = 2.0
+    ) -> None:
+        """Trigger manual spray on front (1), rear (2), or both (3) nozzles."""
+        prop = self.profile.manual_spray
+        if prop is None:
+            raise HomeAssistantError(
+                f"Manuelles Sprühen ist im Profil '{self.profile.name}' nicht gemappt."
+            )
+        async with self._ble_lock:
+            try:
+                client = await self._async_ensure_connected_locked()
+                res = await client.async_set_property(
+                    prop.siid, prop.piid, nozzle
+                )
+                code = res.get("code")
+                if isinstance(code, int) and code != 0:
+                    self._schedule_idle_disconnect()
+                    raise HomeAssistantError(
+                        f"Gerät lehnte manuelles Sprühen ab (Code {code})."
+                    )
+                await asyncio.sleep(duration)
+                await client.async_set_property(prop.siid, prop.piid, 0)
+            except HomeAssistantError:
+                raise
+            except Exception as err:
+                await self._async_drop_client_locked()
+                raise HomeAssistantError(
+                    f"Manuelles Sprühen fehlgeschlagen: {err}"
+                ) from err
+            self._schedule_idle_disconnect()
+
+    async def async_spray_front(self) -> None:
+        """Trigger manual spray on front nozzle."""
+        await self.async_manual_spray(1)
+
+    async def async_spray_rear(self) -> None:
+        """Trigger manual spray on rear nozzle."""
+        await self.async_manual_spray(2)

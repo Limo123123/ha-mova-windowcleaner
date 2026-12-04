@@ -29,8 +29,11 @@ def test_parse_state_with_real_t1_station_dump() -> None:
             {"siid": 2, "piid": 1, "value": 7, "code": 0},
             {"siid": 3, "piid": 1, "value": 66, "code": 0},
             {"siid": 4, "piid": 5, "value": 1, "code": 0},
+            {"siid": 4, "piid": 8, "value": 1, "code": 0},
             {"siid": 4, "piid": 27, "value": 2, "code": 0},
             {"siid": 4, "piid": 30, "value": 3, "code": 0},
+            {"siid": 4, "piid": 39, "value": 1, "code": 0},
+            {"siid": 4, "piid": 40, "value": 1, "code": 0},
             {"siid": 5, "piid": 1, "value": "1.0.0_1093", "code": 0},
             {"siid": 5, "piid": 37, "value": 48, "code": 0},
         ],
@@ -45,9 +48,13 @@ def test_parse_state_with_real_t1_station_dump() -> None:
     assert state.cleaning_mode == "full"
     assert state.cleaning_intensity == "quick"
     assert state.cleaning_passes == 3
+    assert state.auto_spray is True
+    assert state.warm_water is True
+    assert state.spray_mode == "multi_spray"
     assert state.volume == 48
     assert MOVA_T1_STATION_PROFILE.reverse_cleaning_mode("edge") == 2
     assert MOVA_T1_STATION_PROFILE.reverse_cleaning_intensity("quick") == 2
+    assert MOVA_T1_STATION_PROFILE.reverse_spray_mode("multi_spray") == 1
 
 
 def test_parse_state_with_custom_mapped_profile() -> None:

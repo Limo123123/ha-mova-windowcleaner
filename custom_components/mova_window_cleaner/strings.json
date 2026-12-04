@@ -59,6 +59,15 @@
       },
       "return_to_base": {
         "name": "Return to base"
+      },
+      "spray_front": {
+        "name": "Spray front nozzle"
+      },
+      "spray_rear": {
+        "name": "Spray rear nozzle"
+      },
+      "refresh": {
+        "name": "Refresh"
       }
     },
     "switch": {

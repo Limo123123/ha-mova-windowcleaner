@@ -59,6 +59,15 @@
       },
       "return_to_base": {
         "name": "Zur Station"
+      },
+      "spray_front": {
+        "name": "Sprühen (Düse vorne)"
+      },
+      "spray_rear": {
+        "name": "Sprühen (Düse hinten)"
+      },
+      "refresh": {
+        "name": "Aktualisieren"
       }
     },
     "switch": {

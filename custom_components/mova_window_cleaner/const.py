@@ -34,7 +34,7 @@ SUPPORTED_ACCOUNT_TYPES: Final[tuple[str, ...]] = (
 
 SUPPORTED_COUNTRIES: Final[tuple[str, ...]] = ("eu", "us", "cn", "ru", "sg")
 DEFAULT_COUNTRY: Final = "eu"
-DEFAULT_SCAN_INTERVAL: Final = 300
+DEFAULT_SCAN_INTERVAL: Final = 900
 BLE_IDLE_DISCONNECT_SECONDS: Final = 25.0
 
 MOVA_STRINGS: Final = (
